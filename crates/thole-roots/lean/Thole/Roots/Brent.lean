@@ -14,18 +14,27 @@ The iteration is defined in `Brent/Defs.lean`, over any linearly ordered
 field; the table that maps the definitions to the Rust code is there. This
 file proves their properties over the real numbers.
 
-What is proved: the root stays bracketed, the stopping test guarantees the
-error, and the iteration stops. These hold whatever `brentInterp` proposes,
-because a proposal is only accepted when it falls inside the bracket.
+Guarantee boundaries (see `VERIFICATION.md`):
 
-What is not proved:
-
-- Brent's bound on the number of steps (about the square of the number of
-  bisection steps). `brent_done_of_le` only gives the bound that follows from
-  every step being at least `tol` long, which is linear in `(b - a) / tol`.
-- That the inverse quadratic step is the root of the interpolating
-  polynomial, and the superlinear convergence for smooth `f`. Only the secant
-  case is checked here (`brentInterp_secant`).
+- **Proved** (here, over `ℝ`): `brent_exists_root`, `brent_error_of_done`,
+  and `brent_done_of_le` (the root stays bracketed, the stopping test
+  guarantees the error, and the iteration stops). These hold whatever
+  `brentInterp` proposes, because a proposal is only accepted when it falls
+  inside the bracket.
+- **Tested**: `thole-oracle` checks the proved properties up to rounding
+  (`checkBrentBound`, primary contract that survives optimization) and, as a
+  secondary check for the current reference implementation, bit-exact agreement
+  in an `f64` arithmetic model (`checkBrentSpec`).
+- **Assumed**: the rounding slack used by `checkBrentBound` in
+  `oracle/lean/Thole/Oracle/Roots.lean`, and the unproved properties below:
+  - Brent's bound on the number of steps (about the square of the number of
+    bisection steps). `brent_done_of_le` only gives the bound that follows from
+    every step being at least `tol` long, which is linear in `(b - a) / tol`.
+  - That the inverse quadratic step is the root of the interpolating
+    polynomial, and the superlinear convergence for smooth `f`. Only the secant
+    case is checked here (`brentInterp_secant`).
+- **Out of scope**: `NaN`, infinities, overflow, and non-polynomial functions
+  outside the oracle (covered by crate and reference tests).
 -/
 import Thole.Roots.Brent.Defs
 import Thole.Roots.Bisection

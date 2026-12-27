@@ -44,16 +44,19 @@ use crate::{Error, Options, Root};
 /// any ordered field (`bisectStep`, `bisect`, `bisectMid`, `bisectDone`), and
 /// `lean/Thole/Roots/Bisection.lean` proves, over the real numbers:
 ///
-/// - `bisect_exists_root`: every bracket contains a root.
-/// - `bisectMid_error_of_done`: the guarantee above.
-/// - `bisectMid_error`: after `n` steps the error is at most
-///   `(b - a) / 2 ^ (n + 1)`, which bounds the number of steps needed.
-///
-/// The proofs are about the Lean definitions, and do not cover
-/// floating-point rounding. That this function follows the definitions is
-/// tested: the oracle (`oracle/` in the repository) runs them with exact
-/// rational arithmetic and checks the results of this function against them,
-/// on polynomials drawn at random.
+/// - **Proved**: `bisect_exists_root` (every bracket contains a root),
+///   `bisectMid_error_of_done` (the guarantee above), and `bisectMid_error`
+///   (after `n` steps the error is at most `(b - a) / 2 ^ (n + 1)`).
+/// - **Tested**: the oracle (`oracle/` in the repository) checks that this
+///   function satisfies the proved properties up to rounding
+///   (`checkBisectBound`, the primary contract) on random polynomials, and
+///   additionally checks exact agreement with the specification over `ℚ`
+///   where `f64` arithmetic is exact (`checkBisectSpec`). Negative oracle
+///   tests require wrong results to fail.
+/// - **Assumed**: the rounding slack used by `checkBisectBound` (see
+///   `oracle/lean/Thole/Oracle/Roots.lean`).
+/// - **Out of scope**: `NaN`, infinities, overflow, and non-polynomial
+///   functions outside the oracle (covered by crate and reference tests).
 ///
 /// # Examples
 ///
