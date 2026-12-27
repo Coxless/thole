@@ -14,7 +14,7 @@ Read these first when making design decisions:
 
 ## Non-Negotiable Principles
 
-- **Pure Rust computational crates**: everything under `crates/` must stay pure Rust (`scripts/check-pure-rust.sh`). Never link Lean, C, or Fortran into computational crates.
+- **Pure Rust computational crates**: everything under `crates/` must stay pure Rust (`scripts/check-pure-rust.sh`). Never link Lean, C, or Fortran into computational crates. Any C/Fortran reference implementations and differential test harnesses belong under `reference/`.
 - **Keep Lean out of runtime dependencies**: `thole-oracle` is a separate executable built by `lake build thole-oracle` and invoked over `stdin`/`stdout` with 16-hex-digit `f64` bit patterns.
 - **No `sorry` in Lean**: CI and `scripts/check.sh lean` reject any `sorry` under `crates/` or `oracle/`.
 - **English only for code and canonical docs**: follow [CONCEPT.md](CONCEPT.md) §3.6 (existing `*.ja.md` files are Japanese planning/README mirrors).
@@ -52,6 +52,7 @@ Use [scripts/check.sh](scripts/check.sh) (shared by CI and `workshop run -- chec
 - `scripts/check.sh lean`
 - `scripts/check.sh oracle`
 - `scripts/check.sh package`
+- `scripts/check.sh ref` (optional `[lib]`)
 - `scripts/check.sh all`
 
 Note: `thole-py` and `thole-oracle` are workspace members outside `default-members`, so root `cargo build` / `cargo test` work without Python or Lean.

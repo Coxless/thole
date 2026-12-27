@@ -5,6 +5,16 @@ name: CI
 # pull request that has just passed while up to date with `main`.
 on:
   pull_request:
+  # Run the full suite periodically so cross-crate drift is caught without
+  # slowing down every pull request.
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Run every job regardless of which files changed.
+        type: boolean
+        default: true
   # Called by the release workflow, which runs every job.
   workflow_call:
     inputs:
@@ -24,7 +34,7 @@ env:
 # its tools, and runs only when the files it covers have changed.
 jobs:
   changes:
-    if: ${{ !inputs.all }}
+    if: ${{ github.event_name == 'pull_request' && !inputs.all }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,6 +44,7 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       lean: ${{ steps.filter.outputs.lean }}
       oracle: ${{ steps.filter.outputs.oracle }}
+      reference: ${{ steps.filter.outputs.reference }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -75,10 +86,14 @@ jobs:
             oracle:
               - *rust
               - *lean
+            # C/Fortran reference harnesses are isolated under reference/.
+            reference:
+              - *shared
+              - 'reference/**'
 
   rust:
     needs: changes
-    if: ${{ !cancelled() && (inputs.all || needs.changes.outputs.rust == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.all || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -88,7 +103,7 @@ jobs:
 
   python:
     needs: changes
-    if: ${{ !cancelled() && (inputs.all || needs.changes.outputs.python == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.all || needs.changes.outputs.python == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -102,7 +117,7 @@ jobs:
 
   lean:
     needs: changes
-    if: ${{ !cancelled() && (inputs.all || needs.changes.outputs.lean == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.all || needs.changes.outputs.lean == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -118,7 +133,7 @@ jobs:
   # toolchains.
   oracle:
     needs: changes
-    if: ${{ !cancelled() && (inputs.all || needs.changes.outputs.oracle == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.all || needs.changes.outputs.oracle == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -130,11 +145,23 @@ jobs:
           use-mathlib-cache: true
       - run: scripts/check.sh oracle
 
+  # Runs isolated C/Fortran reference harnesses under reference/.
+  reference:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.all || needs.changes.outputs.reference == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - name: Run reference checks
+        run: scripts/check.sh ref
+
   # The single status that branch protection requires. Jobs skipped because
   # nothing they cover has changed count as passing.
   ci:
     if: always()
-    needs: [changes, rust, python, lean, oracle]
+    needs: [changes, rust, python, lean, oracle, reference]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

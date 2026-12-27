@@ -2,7 +2,8 @@
 # The checks of the project, shared by CI (.github/workflows/ci.yml) and the
 # workshop actions (.workshop/dev.yaml). Change them here, nowhere else.
 #
-# Usage: scripts/check.sh <rust|python|lean|oracle|package|all>...
+# Usage: scripts/check.sh <rust|python|lean|oracle|package|ref|all>...
+#        scripts/check.sh ref [lib]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -42,14 +43,44 @@ check_package() {
     cargo publish --workspace --dry-run --locked
 }
 
+# Runs reference/ C/Fortran differential test harnesses when present.
+# Usage: check_ref [lib]
+check_ref() {
+    local target="${1-}"
+    local found=false
+    if [[ -n "$target" ]]; then
+        local script="reference/${target}/check.sh"
+        if [[ ! -x "$script" ]]; then
+            echo "error: executable not found: $script" >&2
+            return 1
+        fi
+        "$script"
+        return 0
+    fi
+    if [[ -d reference ]]; then
+        for script in reference/*/check.sh; do
+            [[ -f "$script" ]] || continue
+            found=true
+            "$script"
+        done
+    fi
+    if ! $found; then
+        echo "no reference/*/check.sh scripts found; skipping"
+    fi
+}
+
 if [[ $# -eq 0 ]]; then
-    echo "usage: $0 <rust|python|lean|oracle|package|all>..." >&2
+    echo "usage: $0 <rust|python|lean|oracle|package|ref|all>..." >&2
     exit 2
+fi
+if [[ "$1" == "ref" && $# -eq 2 ]]; then
+    (check_ref "$2")
+    exit 0
 fi
 for target in "$@"; do
     case "$target" in
-        rust | python | lean | oracle | package) (check_"$target") ;;
-        all) for t in rust python lean oracle package; do (check_"$t"); done ;;
+        rust | python | lean | oracle | package | ref) (check_"$target") ;;
+        all) for t in rust python lean oracle package ref; do (check_"$t"); done ;;
         *)
             echo "unknown check: $target" >&2
             exit 2
