@@ -62,21 +62,24 @@ use crate::{Error, Options, Root};
 /// are built from), and `lean/Thole/Roots/Brent.lean` proves, over the real
 /// numbers:
 ///
-/// - `brent_exists_root`: a root always lies between the approximation and
-///   the point of opposite sign.
-/// - `brent_error_of_done`: the guarantee above.
-/// - `brent_done_of_le`: with a tolerance of at least `t` everywhere, the
-///   iteration stops after at most `2 * (b - a) / t` steps.
-///
-/// Brent's bound on the number of steps and the superlinear convergence for
-/// smooth `f` are not proved; the Lean file says why.
-///
-/// The proofs are about the Lean definitions, and do not cover
-/// floating-point rounding. That this function follows the definitions is
-/// tested: the oracle (`oracle/` in the repository) runs them in a model of
-/// `f64` arithmetic and requires the results of this function to be the
-/// same, bit for bit, on polynomials drawn at random. The order of the
-/// operations below is therefore part of what is tested.
+/// - **Proved**: `brent_exists_root` (a root always lies between the
+///   approximation and the point of opposite sign), `brent_error_of_done`
+///   (the guarantee above), and `brent_done_of_le` (with a tolerance of at
+///   least `t` everywhere, the iteration stops after at most
+///   `2 * (b - a) / t` steps).
+/// - **Tested**: the oracle (`oracle/` in the repository) checks that this
+///   function satisfies the proved properties up to rounding
+///   (`checkBrentBound`, the primary contract that survives optimization) on
+///   random polynomials. As a secondary check for the current reference
+///   implementation, `checkBrentSpec` runs the definitions in a model of
+///   `f64` arithmetic and compares bit for bit. Negative oracle tests
+///   require wrong results to fail.
+/// - **Assumed**: the rounding slack used by `checkBrentBound` (see
+///   `oracle/lean/Thole/Oracle/Roots.lean`), Brent's quadratic bound on the
+///   number of steps, and superlinear convergence for smooth `f` (not proved;
+///   the Lean file says why).
+/// - **Out of scope**: `NaN`, infinities, overflow, and non-polynomial
+///   functions outside the oracle (covered by crate and reference tests).
 ///
 /// # Examples
 ///

@@ -66,7 +66,7 @@ workshop refresh                # after changing base / sdks / hooks under .work
 
 Each algorithm is defined once in Lean, over any ordered field (`crates/<crate>/lean/.../Defs.lean`). The theorems are about that definition over the real numbers. The same definition runs over the rational numbers, with exact arithmetic, in the executable `thole-oracle`, and the tests in `oracle/tests/` use it to judge what the Rust code returns: they draw polynomials and arguments at random, call the Rust function, and send the call and its result to the oracle.
 
-Where an algorithm divides, `f64` arithmetic is exact almost nowhere, and the oracle compares differently: it runs the operations of the Rust code in a model of `f64` arithmetic over the rational numbers, and the Rust result must be the same bit for bit. A theorem states that with exact arithmetic those operations are the definition. CONCEPT.md, section 3.5, has the details.
+The primary oracle gate checks error bounds and invariants up to rounding (`bound` checks), so that Rust implementations remain free to optimize (FMA, SIMD, reordering). Where useful, the oracle also runs selective exact comparisons (`spec` checks): over exact rational arithmetic when `f64` is exact, or in a model of `f64` arithmetic over the rational numbers for the current reference implementation. See [VERIFICATION.md](VERIFICATION.md) and [CONCEPT.md](CONCEPT.md) §3.5 for details.
 
 ```sh
 workshop run -- check oracle                    # build the oracle and run the tests

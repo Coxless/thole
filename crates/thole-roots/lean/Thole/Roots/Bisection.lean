@@ -12,9 +12,19 @@ tolerance (`bisectDone`); `bisectMid_error_of_done` is the guarantee for that
 test.
 
 The same definitions run over `ℚ` in the oracle, which checks the results of
-the Rust code against them. What is proved here is about the definitions; that
-the Rust code follows them, and the effect of floating-point rounding, are
-what the oracle tests.
+the Rust code against them.
+
+Guarantee boundaries (see `VERIFICATION.md`):
+
+- **Proved** (here, over `ℝ`): `bisect_exists_root`, `bisectMid_error_of_done`,
+  `bisectMid_error`, and the supporting bracket/convergence lemmas.
+- **Tested**: `thole-oracle` checks the proved properties up to rounding
+  (`checkBisectBound`, primary contract) and exact agreement where `f64`
+  arithmetic is exact (`checkBisectSpec`).
+- **Assumed**: the rounding slack used by `checkBisectBound` in
+  `oracle/lean/Thole/Oracle/Roots.lean`.
+- **Out of scope**: `NaN`, infinities, overflow, and non-polynomial functions
+  outside the oracle (covered by crate and reference tests).
 -/
 import Thole.Roots.Bisection.Defs
 import Mathlib.Topology.Order.IntermediateValue
