@@ -8,8 +8,9 @@
 # - crates.io limits how many new crate names an account may create in a short
 #   time. When it answers 429, the script waits and tries the same crate again.
 #
-# Usage: scripts/publish-crates.sh [--dry-run]
+# Usage: scripts/publish-crates.sh [--dry-run] [crate]
 #   --dry-run  list what would be published; upload nothing
+#   crate      publish only the named workspace crate (optional)
 #
 # Environment:
 #   CARGO_REGISTRY_TOKEN  crates.io API token (read by cargo)
@@ -19,14 +20,23 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 dry_run=false
-case "${1-}" in
-    '') ;;
-    --dry-run) dry_run=true ;;
-    *)
-        echo "usage: $0 [--dry-run]" >&2
-        exit 2
-        ;;
-esac
+target_crate=""
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) dry_run=true ;;
+        -*)
+            echo "usage: $0 [--dry-run] [crate]" >&2
+            exit 2
+            ;;
+        *)
+            if [[ -n "$target_crate" ]]; then
+                echo "usage: $0 [--dry-run] [crate]" >&2
+                exit 2
+            fi
+            target_crate="$arg"
+            ;;
+    esac
+done
 
 retry_wait=${PUBLISH_RETRY_WAIT:-600}
 max_attempts=${PUBLISH_MAX_ATTEMPTS:-7}
@@ -82,6 +92,9 @@ publish() {
 }
 
 while read -r name version; do
+    if [[ -n "$target_crate" && "$name" != "$target_crate" ]]; then
+        continue
+    fi
     if is_published "$name" "$version"; then
         echo "skip     $name $version (already on crates.io)"
     elif $dry_run; then

@@ -34,6 +34,7 @@ assert abs(root.x - 2**0.5) < 1e-11
 | `crates/thole-ode` | Ordinary differential equations |
 | `bindings/python` | The Python package `thole` (PyO3 + maturin) |
 | `oracle` | The Lean oracle and the tests that check the Rust results against it. Not published |
+| `reference` | Isolated C/Fortran reference implementations and differential test harnesses. Not published |
 
 Each area keeps its Lean definitions and proofs in `crates/<crate>/lean/`, its Python tests in `crates/<crate>/python/` and its notebooks in `crates/<crate>/notebooks/`, next to the Rust code in `src/`.
 
@@ -99,12 +100,10 @@ CI runs on pull requests only: once when one is opened, and once for every push 
 
 ### Releasing
 
-The crates and the Python package share one version, set in the root `Cargo.toml` (`workspace.package.version` and the `workspace.dependencies` entries).
+Each crate carries its own version in its `Cargo.toml` (and matching entry in `[workspace.dependencies]` in the root `Cargo.toml`).
 
-1. Bump the version on a branch and merge it into `main` through a pull request, like any other change.
-2. Tag the resulting commit on `main` `v<version>` and push the tag.
-
-The `Release` workflow then runs every check, builds the Linux wheels (x86_64 and aarch64) and the sdist, publishes the crates to crates.io and the package to PyPI, and creates a GitHub release. Running the workflow by hand from the Actions tab does everything except the uploads.
+- **Single crate**: bump that crate's version on a branch, merge into `main`, then tag `<crate>-v<version>` (e.g. `thole-roots-v0.2.0`) and push the tag. Only that crate is published to crates.io.
+- **Facade + Python package**: bump `thole` (and `thole-py` as needed), merge into `main`, then tag `v<version>` and push the tag. This builds Linux wheels (x86_64 and aarch64) and the sdist, publishes any unpublished workspace crates to crates.io, publishes to PyPI, and creates a GitHub release. Running the workflow by hand does everything except the uploads.
 
 The crates are published by `scripts/publish-crates.sh`, one at a time and dependencies first. It skips a crate whose version is already on crates.io, and when crates.io limits how many new crates may be created in a short time it waits and tries again. A release that adds many crates therefore takes longer but does not fail, and if the job does fail, running it again publishes only what is missing. `scripts/publish-crates.sh --dry-run` lists what would be published.
 

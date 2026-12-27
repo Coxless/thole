@@ -1,11 +1,14 @@
 name: Release
 
-# Pushing a tag `v<version>` publishes that version to crates.io and PyPI and
-# creates a GitHub release. Running the workflow by hand does everything
-# except the uploads.
+# Pushing a tag `<crate>-v<version>` publishes that crate to crates.io and
+# creates a GitHub release. Pushing `v<version>` releases the `thole` facade,
+# any unpublished crates in the workspace, and the Python package. Running the
+# workflow by hand does everything except the uploads.
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
+      - 'thole*-v*'
   workflow_dispatch:
 
 env:
@@ -15,20 +18,47 @@ jobs:
   version:
     runs-on: ubuntu-latest
     outputs:
+      crate: ${{ steps.version.outputs.crate }}
       version: ${{ steps.version.outputs.version }}
+      release_python: ${{ steps.version.outputs.release_python }}
       publish: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v7
-      # The crates and the Python package share the workspace version.
       - id: version
         run: |
-          version=$(cargo metadata --format-version 1 --no-deps |
-            python3 -c 'import json, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "thole"))')
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "tag $GITHUB_REF_NAME does not match the workspace version $version" >&2
-            exit 1
-          fi
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+
+          meta = json.loads(
+              subprocess.check_output(
+                  ["cargo", "metadata", "--format-version", "1", "--no-deps"]
+              )
+          )
+          packages = {p["name"]: p["version"] for p in meta["packages"]}
+          ref_type = os.environ.get("GITHUB_REF_TYPE", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+
+          if ref_type == "tag" and ref_name.startswith("thole") and "-v" in ref_name:
+              crate, version = ref_name.rsplit("-v", 1)
+              if crate not in packages:
+                  sys.exit(f"unknown crate in tag {ref_name}: {crate}")
+              if packages[crate] != version:
+                  sys.exit(
+                      f"tag {ref_name} does not match {crate} version {packages[crate]}"
+                  )
+              release_python = "true" if crate == "thole" else "false"
+          else:
+              crate = "thole"
+              version = packages["thole"]
+              if ref_type == "tag" and ref_name != f"v{version}":
+                  sys.exit(f"tag {ref_name} does not match thole version {version}")
+              release_python = "true"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"crate={crate}\n")
+              fh.write(f"version={version}\n")
+              fh.write(f"release_python={release_python}\n")
+          PY
 
   # All checks, regardless of which files changed.
   ci:
@@ -41,6 +71,7 @@ jobs:
 
   wheels:
     needs: version
+    if: needs.version.outputs.release_python == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -60,6 +91,7 @@ jobs:
 
   sdist:
     needs: version
+    if: needs.version.outputs.release_python == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -92,20 +124,30 @@ jobs:
 
   publish-crates:
     needs: [version, ci, wheels, sdist, test-wheel]
-    if: needs.version.outputs.publish == 'true'
+    if: |
+      !cancelled() &&
+      needs.version.outputs.publish == 'true' &&
+      needs.ci.result == 'success' &&
+      (needs.version.outputs.release_python != 'true' ||
+        (needs.wheels.result == 'success' && needs.sdist.result == 'success' && needs.test-wheel.result == 'success'))
     runs-on: ubuntu-latest
     environment: crates-io
     steps:
       - uses: actions/checkout@v7
       # Skips what is already published and waits out the rate limit of
       # crates.io, so a failed job can simply be run again.
-      - run: scripts/publish-crates.sh
+      - run: |
+          if [[ "${{ needs.version.outputs.release_python }}" == "true" ]]; then
+            scripts/publish-crates.sh
+          else
+            scripts/publish-crates.sh "${{ needs.version.outputs.crate }}"
+          fi
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
   publish-pypi:
     needs: [version, ci, wheels, sdist, test-wheel]
-    if: needs.version.outputs.publish == 'true'
+    if: needs.version.outputs.publish == 'true' && needs.version.outputs.release_python == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -119,15 +161,25 @@ jobs:
 
   github-release:
     needs: [version, publish-crates, publish-pypi]
+    if: |
+      !cancelled() &&
+      needs.publish-crates.result == 'success' &&
+      (needs.version.outputs.release_python != 'true' || needs.publish-pypi.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - if: needs.version.outputs.release_python == 'true'
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag
+      - run: |
+          if [[ "${{ needs.version.outputs.release_python }}" == "true" ]]; then
+            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag
+          else
+            gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi
         env:
           GH_TOKEN: ${{ github.token }}

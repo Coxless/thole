@@ -7,7 +7,8 @@ members = ["crates/*", "bindings/python", "oracle"]
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+# Each crate versions independently in its own Cargo.toml (see
+# [workspace.dependencies] below and .github/workflows/release.yml).
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Coxless/thole"
