@@ -1,5 +1,7 @@
 # thole
 
+English | [日本語](README.ja.md)
+
 Pure Rust, no C/Fortran: scientific computing with every algorithm implemented from scratch.
 
 A family of scientific computing crates written in pure Rust. It does not rely on external computation engines such as BLAS or LAPACK: every numerical algorithm is implemented from scratch. Everything is callable from Python. The algorithms are also defined in Lean 4: their mathematical properties are proved there, and the results of the Rust code are checked against those definitions.
