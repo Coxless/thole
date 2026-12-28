@@ -43,6 +43,7 @@ jobs:
       rust: ${{ steps.filter.outputs.rust }}
       python: ${{ steps.filter.outputs.python }}
       lean: ${{ steps.filter.outputs.lean }}
+      ir: ${{ steps.filter.outputs.ir }}
       oracle: ${{ steps.filter.outputs.oracle }}
       reference: ${{ steps.filter.outputs.reference }}
     steps:
@@ -82,6 +83,10 @@ jobs:
               - 'lean-toolchain'
               - 'crates/*/lean/**'
               - 'oracle/lean/**'
+            ir:
+              - *shared
+              - 'ir/**'
+              - 'crates/*/src/generated/**'
             # The oracle compares the two, so a change to either counts.
             oracle:
               - *rust
@@ -129,6 +134,18 @@ jobs:
           use-mathlib-cache: true
       - run: scripts/check.sh lean
 
+  ir:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.all || needs.changes.outputs.ir == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-mathlib-cache: false
+      - run: scripts/check.sh ir
+
   # Runs the Rust code against the Lean definitions, so it needs both
   # toolchains.
   oracle:
@@ -161,7 +178,7 @@ jobs:
   # nothing they cover has changed count as passing.
   ci:
     if: always()
-    needs: [changes, rust, python, lean, oracle, reference]
+    needs: [changes, rust, python, lean, ir, oracle, reference]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

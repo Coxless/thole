@@ -1,0 +1,12 @@
+# Zero-dependency Lean 4 project for thole's minimal DAG IR kernel generator.
+# Kept separate from the root Mathlib-dependent `lakefile.toml` so daily
+# codegen and modular proofs stay fast (~1 s).
+name = "thole_ir"
+defaultTargets = ["TholeIR", "thole-ir"]
+
+[[lean_lib]]
+name = "TholeIR"
+
+[[lean_exe]]
+name = "thole-ir"
+root = "Main"
