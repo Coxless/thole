@@ -2,7 +2,7 @@
 # The checks of the project, shared by CI (.github/workflows/ci.yml) and the
 # workshop actions (.workshop/dev.yaml). Change them here, nowhere else.
 #
-# Usage: scripts/check.sh <rust|python|lean|oracle|package|ref|all>...
+# Usage: scripts/check.sh <rust|python|lean|ir|oracle|package|ref|all>...
 #        scripts/check.sh ref [lib]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,10 +25,24 @@ check_python() {
 
 check_lean() {
     lake build
-    if grep -rnw --include='*.lean' sorry crates oracle; then
+    if grep -rnw --include='*.lean' sorry crates oracle ir; then
         echo "error: sorry found in the Lean proofs" >&2
         return 1
     fi
+}
+
+# Builds the zero-dependency Lean DAG IR generator, rejects any `sorry`, and
+# verifies that committed `crates/*/src/generated/*.rs` match codegen output.
+check_ir() {
+    (
+        cd ir
+        lake build
+        if grep -rnw --include='*.lean' sorry TholeIR Main.lean; then
+            echo "error: sorry found in the Lean IR generator" >&2
+            return 1
+        fi
+        lake exe thole-ir --check
+    )
 }
 
 # Checks the results of the Rust code against the Lean definitions. Needs both
@@ -70,7 +84,7 @@ check_ref() {
 }
 
 if [[ $# -eq 0 ]]; then
-    echo "usage: $0 <rust|python|lean|oracle|package|ref|all>..." >&2
+    echo "usage: $0 <rust|python|lean|ir|oracle|package|ref|all>..." >&2
     exit 2
 fi
 if [[ "$1" == "ref" && $# -eq 2 ]]; then
@@ -79,8 +93,8 @@ if [[ "$1" == "ref" && $# -eq 2 ]]; then
 fi
 for target in "$@"; do
     case "$target" in
-        rust | python | lean | oracle | package | ref) (check_"$target") ;;
-        all) for t in rust python lean oracle package ref; do (check_"$t"); done ;;
+        rust | python | lean | ir | oracle | package | ref) (check_"$target") ;;
+        all) for t in rust python lean ir oracle package ref; do (check_"$t"); done ;;
         *)
             echo "unknown check: $target" >&2
             exit 2
